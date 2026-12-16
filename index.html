@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AESA · 有源相控阵雷达仿真</title>
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <span class="brand">AESA SIM</span>
+    <nav id="tabs">
+      <button data-tab="apg" class="active">APG-81 性能</button>
+      <button data-tab="l1">L1 线阵</button>
+      <button data-tab="l2">L2 面阵</button>
+      <button data-tab="l3">L3 自适应</button>
+      <button data-tab="l4">L4 场景</button>
+      <button data-tab="l5">L5 多普勒</button>
+    </nav>
+  </header>
+
+  <div class="scenes">
+    <!-- L1 -->
+    <section class="scene hidden" id="scene-l1">
+      <div class="stage">
+        <canvas id="l1-polar"></canvas>
+        <canvas id="l1-array"></canvas>
+      </div>
+      <aside class="panel">
+        <h2>均匀线阵 · 探测距离</h2>
+        <p class="sub">R(θ) = R₀ · |AF(θ)| / |AF|max</p>
+
+        <label>阵元数 N <b id="l1-n-val">32</b>
+          <input id="l1-n" type="range" min="4" max="64" step="1" value="32" />
+        </label>
+        <label>阵元间距 d/λ <b id="l1-d-val">0.50</b>
+          <input id="l1-d" type="range" min="0.30" max="1.00" step="0.01" value="0.50" />
+        </label>
+        <label>扫描角 θ₀ <b id="l1-scan-val">0.0°</b>
+          <input id="l1-scan" type="range" min="-80" max="80" step="0.5" value="0" />
+        </label>
+        <label>最大距离 R₀ <b id="l1-r0-val">200 km</b>
+          <input id="l1-r0" type="range" min="50" max="300" step="10" value="200" />
+        </label>
+        <label>加权窗
+          <select id="l1-win">
+            <option value="uniform">均匀 Uniform</option>
+            <option value="hann">汉宁 Hann</option>
+            <option value="hamming">汉明 Hamming</option>
+            <option value="blackman">布莱克曼 Blackman</option>
+            <option value="taylor30">泰勒 Taylor -30dB</option>
+            <option value="taylor40">泰勒 Taylor -40dB</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="l1-auto" /> 自动扫描</label>
+
+        <div class="readouts">
+          <div><span>HPBW (-3dB)</span><b id="l1-hpbw">—</b></div>
+          <div><span>旁瓣 SLL</span><b id="l1-sll">—</b></div>
+          <div><span>栅瓣</span><b id="l1-grating">—</b></div>
+          <div><span>主瓣方向</span><b id="l1-peak">—</b></div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- L2 -->
+    <section class="scene hidden" id="scene-l2">
+      <div class="stage">
+        <canvas id="l2-view"></canvas>
+        <div class="legend">
+          <span>0 dB</span><i class="bar"></i><span>−40 dB</span>
+        </div>
+      </div>
+      <aside class="panel">
+        <h2>平面阵列 · 3D 方向图</h2>
+        <p class="sub">URA · AF(u,v) = AFx(u)·AFy(v)</p>
+
+        <label>X 向阵元数 <b id="l2-nx-val">16</b>
+          <input id="l2-nx" type="range" min="2" max="48" step="1" value="16" />
+        </label>
+        <label>Y 向阵元数 <b id="l2-ny-val">16</b>
+          <input id="l2-ny" type="range" min="2" max="48" step="1" value="16" />
+        </label>
+        <label>间距 dx/λ <b id="l2-dx-val">0.50</b>
+          <input id="l2-dx" type="range" min="0.30" max="1.00" step="0.01" value="0.50" />
+        </label>
+        <label>间距 dy/λ <b id="l2-dy-val">0.50</b>
+          <input id="l2-dy" type="range" min="0.30" max="1.00" step="0.01" value="0.50" />
+        </label>
+        <label>俯仰 θ₀ <b id="l2-th-val">30°</b>
+          <input id="l2-th" type="range" min="0" max="75" step="1" value="30" />
+        </label>
+        <label>方位 φ₀ <b id="l2-ph-val">0°</b>
+          <input id="l2-ph" type="range" min="0" max="360" step="1" value="0" />
+        </label>
+        <label>加权窗
+          <select id="l2-win">
+            <option value="uniform">均匀 Uniform</option>
+            <option value="hamming">汉明 Hamming</option>
+            <option value="blackman">布莱克曼 Blackman</option>
+            <option value="taylor30">泰勒 Taylor -30dB</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="l2-auto" /> 自动扫描（方位旋转）</label>
+
+        <div class="readouts">
+          <div><span>阵元总数</span><b id="l2-count">—</b></div>
+          <div><span>HPBW (-3dB)</span><b id="l2-hpbw">—</b></div>
+          <div><span>旁瓣 SLL</span><b id="l2-sll">—</b></div>
+          <div><span>波束指向</span><b id="l2-peak">—</b></div>
+        </div>
+      </aside>
+    </section>
+    <!-- L3 -->
+    <section class="scene hidden" id="scene-l3">
+      <div class="stage">
+        <canvas id="l3-plot"></canvas>
+        <div class="legend text">
+          <span><i class="sw" style="background:#57d7ff"></i>MVDR 自适应</span>
+          <span><i class="sw" style="background:#a78bfa"></i>静态波束（对照）</span>
+        </div>
+      </div>
+      <aside class="panel">
+        <h2>自适应波束形成</h2>
+        <p class="sub">MVDR：R⁻¹a / (aᴴR⁻¹a) · 干扰方向自动挖零陷</p>
+
+        <label>阵元数 N <b id="l3-n-val">16</b>
+          <input id="l3-n" type="range" min="4" max="32" step="1" value="16" />
+        </label>
+        <label>信号方向 θs <b id="l3-s-val">0°</b>
+          <input id="l3-s" type="range" min="-70" max="70" step="1" value="0" />
+        </label>
+        <label>干扰方向 θi <b id="l3-i-val">25°</b>
+          <input id="l3-i" type="range" min="-70" max="70" step="1" value="25" />
+        </label>
+        <label>信噪比 SNR <b id="l3-snr-val">20 dB</b>
+          <input id="l3-snr" type="range" min="0" max="40" step="1" value="20" />
+        </label>
+        <label>干噪比 INR <b id="l3-inr-val">30 dB</b>
+          <input id="l3-inr" type="range" min="0" max="50" step="1" value="30" />
+        </label>
+        <label>对角加载 <b id="l3-load-val">0 dB</b>
+          <input id="l3-load" type="range" min="0" max="30" step="1" value="0" />
+        </label>
+        <label class="check"><input type="checkbox" id="l3-mvdr" checked /> 启用 MVDR（自适应零陷）</label>
+
+        <div class="readouts">
+          <div><span>SINR 静态</span><b id="l3-sinr-st">—</b></div>
+          <div><span>SINR 自适应</span><b id="l3-sinr-ad">—</b></div>
+          <div><span>增益</span><b id="l3-gain">—</b></div>
+          <div><span>干扰处零陷</span><b id="l3-null">—</b></div>
+        </div>
+      </aside>
+    </section>
+    <!-- L5 脉冲多普勒 -->
+    <section class="scene hidden" id="scene-l5">
+      <div class="stage">
+        <canvas id="l5-rd"></canvas>
+      </div>
+      <aside class="panel">
+        <h2>脉冲多普勒 · 距离-多普勒图</h2>
+        <p class="sub">慢时间 FFT → Range-Doppler map · X 波段 λ=30mm</p>
+
+        <label>PRF <b id="l5-prf-val">20 kHz</b>
+          <input id="l5-prf" type="range" min="5" max="40" step="1" value="20" />
+        </label>
+        <label>脉冲数 M
+          <select id="l5-m">
+            <option value="16">16</option>
+            <option value="32">32</option>
+            <option value="64" selected>64</option>
+            <option value="128">128</option>
+          </select>
+        </label>
+        <label>T1 径向速度 <b id="l5-v1-val">+90 m/s</b>
+          <input id="l5-v1" type="range" min="-400" max="400" step="10" value="90" />
+        </label>
+        <label>T1 距离 <b id="l5-r1-val">1.20 km</b>
+          <input id="l5-r1" type="range" min="0.3" max="7.2" step="0.05" value="1.2" />
+        </label>
+        <label class="check"><input type="checkbox" id="l5-clutter" /> 地杂波（v ≈ 0）</label>
+
+        <div class="readouts">
+          <div><span>不模糊距离</span><b id="l5-runamb">—</b></div>
+          <div><span>不模糊速度</span><b id="l5-vunamb">—</b></div>
+          <div><span>距离分辨率</span><b id="l5-dr">—</b></div>
+          <div><span>速度分辨率</span><b id="l5-dv">—</b></div>
+          <div><span>T1 状态</span><b id="l5-t1">—</b></div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- APG-81 极坐标性能 -->
+    <section class="scene" id="scene-apg">
+      <div class="stage">
+        <div class="polar-row">
+          <canvas id="apg-polar"></canvas>
+          <canvas id="apg-polar-m"></canvas>
+        </div>
+        <canvas id="apg-cmp"></canvas>
+      </div>
+      <aside class="panel">
+        <h2>AN/APG-81 · 极坐标性能</h2>
+        <p class="sub">R(θ) = R₀·√cosθ₀·|AF(θ)|/|AF|max</p>
+
+        <div class="pitch-box">
+          <canvas id="apg-pitch"></canvas>
+          <div class="pitch-side">
+            <span>俯仰</span>
+            <b id="apg-pitch-val">+0.0°</b>
+            <em>拖动飞机旋转</em>
+          </div>
+        </div>
+        <label>飞行高度 <b id="apg-alt-val">10.0 km</b>
+          <input id="apg-alt" type="range" min="0.2" max="15" step="0.2" value="10" />
+        </label>
+        <label>飞行速度 <b id="apg-mach-val">0.90 M · 306 m/s</b>
+          <input id="apg-mach" type="range" min="0.4" max="1.6" step="0.05" value="0.9" />
+        </label>
+        <label>加权窗
+          <select id="apg-win">
+            <option value="uniform">均匀 Uniform</option>
+            <option value="taylor30" selected>泰勒 Taylor -30dB</option>
+            <option value="taylor40">泰勒 Taylor -40dB</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="apg-auto" /> 开启扫描（AESA 多波束 + 机械扫掠）</label>
+        <label class="check"><input type="checkbox" id="apg-enemy-chk" checked /> 随机敌机</label>
+
+        <div class="readouts">
+          <div><span>主瓣探测距离</span><b id="apg-range">—</b></div>
+          <div><span>扫描损失（增益）</span><b id="apg-loss">—</b></div>
+          <div><span>HPBW</span><b id="apg-hpbw">—</b></div>
+          <div><span>旁瓣 SLL</span><b id="apg-sll">—</b></div>
+          <div><span>波束指向</span><b id="apg-peak">—</b></div>
+          <div><span>波束调度</span><b id="apg-beam">—</b></div>
+          <div><span>雷达地平线</span><b id="apg-horizon">—</b></div>
+          <div><span>包络限制</span><b id="apg-cap">—</b></div>
+          <div><span>主瓣杂波 Doppler</span><b id="apg-fd">—</b></div>
+          <div><span>敌机（探测 / 总数）</span><b id="apg-enemy">—</b></div>
+          <div><span>TWS 航迹 · 相控阵</span><b id="apg-tws">—</b></div>
+          <div><span>TWS 航迹 · 机械</span><b id="apg-tws-m">—</b></div>
+        </div>
+
+        <h3 class="list-h">波束资源（DBF）</h3>
+        <div id="apg-beamlist"></div>
+
+        <h3 class="list-h">TWS 航迹 · 相控阵</h3>
+        <div id="apg-tracks"></div>
+
+        <h3 class="list-h">TWS 航迹 · 机械</h3>
+        <div id="apg-tracks-m"></div>
+
+        <table class="spec">
+          <tr><td>波段</td><td>X · 10 GHz</td></tr>
+          <tr><td>阵面</td><td>40×40 = 1600 T/R</td></tr>
+          <tr><td>阵元间距</td><td>λ/2 = 15 mm</td></tr>
+          <tr><td>孔径</td><td>≈ 0.6 m</td></tr>
+          <tr><td>波束宽度</td><td>2.54°</td></tr>
+          <tr><td>扫描范围</td><td>±60°</td></tr>
+          <tr><td>基准距离 R₀</td><td>150 km @ σ=1m²</td></tr>
+        </table>
+      </aside>
+    </section>
+
+    <!-- L4 -->
+    <section class="scene hidden" id="scene-l4">
+      <div class="stage">
+        <canvas id="l4-ppi"></canvas>
+      </div>
+      <aside class="panel">
+        <h2>场景 · PPI 雷达屏幕</h2>
+        <p class="sub">扫描 + 门限检测 + 余辉</p>
+
+        <label>扫描周期 <b id="l4-rpm-val">6 s/圈</b>
+          <input id="l4-rpm" type="range" min="1" max="12" step="1" value="6" />
+        </label>
+        <label>波束宽度 <b id="l4-bw-val">2.0°</b>
+          <input id="l4-bw" type="range" min="0.5" max="10" step="0.5" value="2" />
+        </label>
+        <label>噪声 / 门限抬升 <b id="l4-noise-val">0 dB</b>
+          <input id="l4-noise" type="range" min="0" max="15" step="1" value="0" />
+        </label>
+        <label class="check"><input type="checkbox" id="l4-pause" /> 暂停扫描</label>
+
+        <div class="readouts">
+          <div><span>扫描角</span><b id="l4-angle">—</b></div>
+          <div><span>余辉点数</span><b id="l4-det">—</b></div>
+        </div>
+
+        <h3 class="list-h">目标（门限 13 dB + 噪声）</h3>
+        <div id="l4-list"></div>
+      </aside>
+    </section>
+  </div>
+  <button id="panel-btn" title="收起 / 展开右侧栏">⟩</button>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
