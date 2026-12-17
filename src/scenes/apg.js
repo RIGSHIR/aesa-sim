@@ -68,13 +68,14 @@ export function initApg(root) {
     // 从 150 km 包络外侧（边缘）飞入：方位随机，航向大致朝内（±35° 偏航）
     const az = (Math.random() * 2 - 1) * 75 * DEG;
     const r = 155 + Math.random() * 10;
-    const spd = 0.18 + Math.random() * 0.16;
     const hdg = az + Math.PI + (Math.random() * 2 - 1) * 35 * DEG;
+    const vmax = (0.8 + Math.random() * 0.7) * 0.34;   // 0.8–1.5 M（1 M = 340 m/s → km/s）
+    const vmin = 0.8 * 0.34;                           // 转弯减速下限 0.8 M
     enemies.push({
       id: 'E' + (++enemySeq),
       x: r * Math.sin(az), y: r * Math.cos(az),
-      hdg, spd,
-      turning: false, omega: 0,
+      hdg, spd: vmax, vmax, vmin,
+      turning: false, omega: 0, turnSign: 1, loadN: 3,
       timer: 8 + Math.random() * 25,
       turnLeft: 0,
       trail: [], trailT: 0,
@@ -88,7 +89,10 @@ export function initApg(root) {
       const e = enemies[i];
 
       if (e.turning) {
-        const da = e.omega * dts;
+        // 机动转弯：过载限制 ω = g·√(n²−1)/v（2–5 G）
+        const v = Math.max(e.spd * 1000, 100);
+        const omega = e.turnSign * (9.8 * Math.sqrt(e.loadN * e.loadN - 1)) / v;
+        const da = omega * dts;
         e.hdg += da;
         e.turnLeft -= Math.abs(da);
         if (e.turnLeft <= 0) {
@@ -99,10 +103,17 @@ export function initApg(root) {
         e.timer -= dts;
         if (e.timer <= 0) {
           e.turning = true;
-          e.omega = (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 1.5) * DEG;
+          e.turnSign = Math.random() < 0.5 ? -1 : 1;
+          e.loadN = 2 + Math.random() * 3;     // 2–5 G
           e.turnLeft = (15 + Math.random() * 95) * DEG;
         }
       }
+
+      // 速度：转弯减速 → 0.8 M，直飞加速 → 该机 vmax
+      const vTarget = e.turning ? e.vmin : e.vmax;
+      const acc = e.turning ? 0.02 : 0.008;    // km/s²
+      if (e.spd < vTarget) e.spd = Math.min(vTarget, e.spd + acc * dts);
+      else e.spd = Math.max(vTarget, e.spd - acc * dts);
 
       e.x += Math.sin(e.hdg) * e.spd * dts;
       e.y += Math.cos(e.hdg) * e.spd * dts;
