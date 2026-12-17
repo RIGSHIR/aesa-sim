@@ -11,6 +11,7 @@
     <span class="brand">AESA SIM</span>
     <nav id="tabs">
       <button data-tab="apg" class="active">APG-81 性能</button>
+      <button data-tab="combat">模拟实战</button>
       <button data-tab="l1">L1 线阵</button>
       <button data-tab="l2">L2 面阵</button>
       <button data-tab="l3">L3 自适应</button>
@@ -261,6 +262,13 @@
           <tr><td>基准距离 R₀</td><td>150 km @ σ=1m²</td></tr>
         </table>
       </aside>
+    </section>
+
+    <!-- 模拟实战：只有雷达扫描图 -->
+    <section class="scene hidden" id="scene-combat">
+      <div class="stage">
+        <canvas id="combat-scope"></canvas>
+      </div>
     </section>
 
     <!-- L4 -->

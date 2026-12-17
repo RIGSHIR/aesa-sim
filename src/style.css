@@ -63,6 +63,8 @@ body {
 .panel input:disabled { opacity: .35; }
 #l4-list .tgt.seen { background: rgba(70, 220, 140, 0.12); color: #9cf5c0; }
 #l5-rd { flex: 1; min-height: 0; width: 100%; display: block; }
+#combat-scope { flex: 1; min-height: 0; width: 100%; display: block; }
+body.no-panel-scene #panel-btn { display: none; }
 .pitch-box { display: flex; align-items: center; gap: 14px; margin-top: 16px; }
 #apg-pitch { width: 138px; height: 138px; display: block; cursor: grab; touch-action: none; flex: none; }
 #apg-pitch:active { cursor: grabbing; }
