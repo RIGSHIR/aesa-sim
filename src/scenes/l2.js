@@ -233,9 +233,11 @@ export function initL2(root) {
   new ResizeObserver(resize).observe(stage);
   resize();
 
-  // ---------- 循环 ----------
+  // ---------- 循环（按标签页启停）----------
   let last = performance.now();
+  let actFlag = true, rafId = 0;
   function loop(ts) {
+    if (!actFlag) { rafId = 0; return; }
     const dt = Math.min(0.05, (ts - last) / 1000);
     last = ts;
     if (state.auto) {
@@ -245,10 +247,16 @@ export function initL2(root) {
     }
     controls.update();
     renderer.render(scene, camera);
-    requestAnimationFrame(loop);
+    rafId = requestAnimationFrame(loop);
+  }
+  function setAct(v) {
+    if (v === actFlag) return;
+    actFlag = v;
+    if (v) { last = performance.now(); if (!rafId) rafId = requestAnimationFrame(loop); }
+    else { if (rafId) cancelAnimationFrame(rafId); rafId = 0; }
   }
 
   rebuild();
-  requestAnimationFrame(loop);
-  return { rebuild };
+  rafId = requestAnimationFrame(loop);
+  return { rebuild, setAct };
 }

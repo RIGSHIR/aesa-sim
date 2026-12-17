@@ -181,7 +181,9 @@ export function initL4(root) {
     }
   }
 
+  let actFlag = true, rafId = 0;
   function tick(ts) {
+    if (!actFlag) { rafId = 0; return; }
     const now = ts;
     const dt = lastFrame ? Math.min(0.1, (ts - lastFrame) / 1000) : 0;
     lastFrame = ts;
@@ -208,7 +210,7 @@ export function initL4(root) {
     for (let i = 0; i < rows.length; i++) rows[i].classList.toggle('seen', recently.has(i));
 
     draw(now);
-    requestAnimationFrame(tick);
+    rafId = requestAnimationFrame(tick);
   }
 
   $('#l4-rpm').addEventListener('input', (e) => { st.periodSec = +e.target.value; elRpm.textContent = e.target.value + ' s/圈'; });
@@ -216,7 +218,14 @@ export function initL4(root) {
   $('#l4-noise').addEventListener('input', (e) => { st.noise = +e.target.value; elNoise.textContent = e.target.value + ' dB'; });
   $('#l4-pause').addEventListener('change', (e) => { st.paused = e.target.checked; });
 
+  function setAct(v) {
+    if (v === actFlag) return;
+    actFlag = v;
+    if (v) { lastFrame = 0; if (!rafId) rafId = requestAnimationFrame(tick); }
+    else { if (rafId) cancelAnimationFrame(rafId); rafId = 0; }
+  }
+
   new ResizeObserver(() => draw(performance.now())).observe(root);
-  requestAnimationFrame(tick);
-  return { };
+  rafId = requestAnimationFrame(tick);
+  return { setAct };
 }

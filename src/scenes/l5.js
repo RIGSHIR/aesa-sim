@@ -212,6 +212,25 @@ export function initL5(root) {
     }
     ctx.fillText('距离 (km)', px0 + pw / 2, py0 + ph + 24);
 
+    // R_unamb 竖线（PRF 高时落在图内）
+    const runambKm = res.Runamb / 1000;
+    if (runambKm < kmMax) {
+      const rx = px0 + (pw * res.Runamb) / (NR * DR);
+      ctx.beginPath();
+      ctx.moveTo(rx, py0);
+      ctx.lineTo(rx, py0 + ph);
+      ctx.strokeStyle = 'rgba(255,170,90,0.85)';
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(255,190,120,0.95)';
+      ctx.font = '11px ui-monospace, monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('R_unamb ' + runambKm.toFixed(2) + ' km', rx + 4, py0 + 6);
+    }
+
     // 轴：y = 速度 (m/s)
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';

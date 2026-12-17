@@ -856,8 +856,9 @@ export function initApg(root) {
     } else spawnTimer = 0.5;
   });
 
-  let last = 0;
+  let last = 0, actFlag = true, rafId = 0;
   function loop(ts) {
+    if (!actFlag) { rafId = 0; return; }
     const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0;
     last = ts;
 
@@ -894,11 +895,17 @@ export function initApg(root) {
     beamListT += dt;
     if (beamListT > 0.12) { beamListT = 0; renderBeamList(); }
 
-    requestAnimationFrame(loop);
+    rafId = requestAnimationFrame(loop);
+  }
+  function setAct(v) {
+    if (v === actFlag) return;
+    actFlag = v;
+    if (v) { last = 0; if (!rafId) rafId = requestAnimationFrame(loop); }
+    else { if (rafId) cancelAnimationFrame(rafId); rafId = 0; }
   }
 
   new ResizeObserver(() => {}).observe(root);
   update(performance.now());
-  requestAnimationFrame(loop);
-  return { update };
+  rafId = requestAnimationFrame(loop);
+  return { update, setAct };
 }

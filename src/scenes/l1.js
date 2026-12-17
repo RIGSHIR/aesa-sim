@@ -218,9 +218,11 @@ export function initL1(root) {
   inR0.addEventListener('input', () => { st.r0 = +inR0.value; update(); });
   inAuto.addEventListener('change', () => { st.auto = inAuto.checked; });
 
-  // ---- 动画循环 ----
+  // ---- 动画循环（按标签页启停）----
   let prev = performance.now();
+  let actFlag = true, rafId = 0;
   function loop(ts) {
+    if (!actFlag) { rafId = 0; return; }
     if (st.auto) {
       // ±60° 三角波扫描，8 秒往返
       const T = 8000;
@@ -231,13 +233,19 @@ export function initL1(root) {
       update();
     }
     prev = ts;
-    requestAnimationFrame(loop);
+    rafId = requestAnimationFrame(loop);
+  }
+  function setAct(v) {
+    if (v === actFlag) return;
+    actFlag = v;
+    if (v) { prev = performance.now(); if (!rafId) rafId = requestAnimationFrame(loop); }
+    else { if (rafId) cancelAnimationFrame(rafId); rafId = 0; }
   }
 
   const ro = new ResizeObserver(() => update());
   ro.observe(root);
 
   update();
-  requestAnimationFrame(loop);
-  return { update };
+  rafId = requestAnimationFrame(loop);
+  return { update, setAct };
 }
