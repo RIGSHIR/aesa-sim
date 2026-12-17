@@ -65,10 +65,11 @@ export function initApg(root) {
   // ---------------- 敌机 ----------------
   function spawnEnemy() {
     if (enemies.length >= MAX_ENEMIES) return;
-    const az = (Math.random() * 2 - 1) * 70 * DEG;
-    const r = 40 + Math.random() * 105;
+    // 从 150 km 包络外侧（边缘）飞入：方位随机，航向大致朝内（±35° 偏航）
+    const az = (Math.random() * 2 - 1) * 75 * DEG;
+    const r = 155 + Math.random() * 10;
     const spd = 0.18 + Math.random() * 0.16;
-    const hdg = Math.random() * 2 * Math.PI;
+    const hdg = az + Math.PI + (Math.random() * 2 - 1) * 35 * DEG;
     enemies.push({
       id: 'E' + (++enemySeq),
       x: r * Math.sin(az), y: r * Math.cos(az),
@@ -115,7 +116,7 @@ export function initApg(root) {
 
       const r = Math.hypot(e.x, e.y);
       const az = Math.atan2(e.x, e.y) / DEG;
-      if (r > 160 || Math.abs(az) > 100) enemies.splice(i, 1);
+      if (r > 200 || Math.abs(az) > 100) enemies.splice(i, 1);
     }
   }
 
