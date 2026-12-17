@@ -11,6 +11,18 @@ const SCHED_TICK = 0.02;
 const CARRIER_MACH = 1.0;            // 载机 1 马赫向前（沿 0° 方向）飞行
 const CARRIER_SPD = CARRIER_MACH * 0.34;   // km/s
 
+// AIM-120D AMRAAM（战争雷霆数值）
+// 弹体 162.4 kg · 战斗部 11.0 kg · 最大 4.4 M · tΔV 891.29 m/s · 燃烧 7.75 s×2 段
+// 制导 180 s · 末制导 20 km · 最大射程 185 km · 最大过载 35 G · ARH+IOG+GNSS+DL
+const AIM = {
+  dv: 891.29,        // m/s
+  burnStage: 7.75,   // s ×2 段
+  guidTime: 180,     // s
+  seekerKm: 20,
+  maxRangeKm: 185,
+  maxG: 35,
+};
+
 export function initCombat(root) {
   const cv = root.querySelector('#combat-scope');
 
@@ -29,6 +41,8 @@ export function initCombat(root) {
   let enemySeq = 0, trackSeq = 0;
   let spawnTimer = 1.0;
   let curs = [];
+  const missiles = [];
+  const blasts = [];
 
   function fit(canvas) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -108,6 +122,85 @@ export function initCombat(root) {
       const r = Math.hypot(e.x, e.y);
       const az = Math.atan2(e.x, e.y) / DEG;
       if (r > 200 || Math.abs(az) > 100) enemies.splice(i, 1);
+    }
+  }
+
+  // ---------------- AIM-120D ----------------
+  function fireMissile(tr) {
+    const e = tr.e;
+    missiles.push({
+      x: 0, y: 0,
+      hdg: Math.atan2(e.x, e.y),   // 机头方向指向目标
+      spd: 0.02,
+      target: tr,
+      stage: 0, burnT: 0, age: 0,
+      trail: [], trailT: 0,
+    });
+  }
+
+  function killEnemy(e, ts) {
+    e.dead = true;
+    const i = enemies.indexOf(e);
+    if (i >= 0) enemies.splice(i, 1);
+    if (e.tr) {
+      const j = tracks.indexOf(e.tr);
+      if (j >= 0) tracks.splice(j, 1);
+      e.tr = null;
+    }
+    blasts.push({ x: e.x, y: e.y, t: ts });
+  }
+
+  function stepMissiles(dts) {
+    for (let i = missiles.length - 1; i >= 0; i--) {
+      const m = missiles[i];
+      m.age += dts;
+
+      // 两段助推：总 Δv = 891.29 m/s → 相对速度上限 ~0.89 km/s；之后滑行减速
+      if (m.stage < 2) {
+        m.spd += (AIM.dv / 1000) / (AIM.burnStage * 2) * dts;
+        m.burnT += dts;
+        if (m.burnT >= AIM.burnStage) { m.burnT = 0; m.stage++; }
+      } else {
+        m.spd = Math.max(0.15, m.spd - 0.002 * dts);
+      }
+
+      const te = m.target ? m.target.e : null;
+      if (!te || te.dead) { missiles.splice(i, 1); continue; }
+
+      // 制导：前置追踪 + 35 G 过载限制
+      const dx = te.x - m.x, dy = te.y - m.y;
+      const dist = Math.hypot(dx, dy);
+      const tgo = dist / Math.max(m.spd, 0.3);
+      const pvx = Math.sin(te.hdg) * te.spd;
+      const pvy = Math.cos(te.hdg) * te.spd - CARRIER_SPD;
+      const lx = te.x + pvx * tgo - m.x;
+      const ly = te.y + pvy * tgo - m.y;
+      const des = Math.atan2(lx, ly);
+      let diff = des - m.hdg;
+      while (diff > Math.PI) diff -= 2 * Math.PI;
+      while (diff < -Math.PI) diff += 2 * Math.PI;
+      const omMax = (AIM.maxG * 9.8) / Math.max(m.spd * 1000, 100);
+      m.hdg += Math.max(-omMax * dts, Math.min(omMax * dts, diff));
+
+      m.x += Math.sin(m.hdg) * m.spd * dts;
+      m.y += Math.cos(m.hdg) * m.spd * dts;
+
+      m.trailT += dts;
+      if (m.trailT > 4) {
+        m.trailT = 0;
+        m.trail.push([m.x, m.y]);
+        if (m.trail.length > 40) m.trail.shift();
+      }
+
+      // 命中
+      if (Math.hypot(te.x - m.x, te.y - m.y) < 0.5) {
+        killEnemy(te, last);
+        missiles.splice(i, 1);
+        continue;
+      }
+
+      // 制导时间 / 出界
+      if (m.age > AIM.guidTime || Math.hypot(m.x, m.y) > 260) missiles.splice(i, 1);
     }
   }
 
@@ -378,6 +471,64 @@ export function initCombat(root) {
       ctx.restore();
     }
 
+    // 导弹
+    for (const m of missiles) {
+      const az = Math.atan2(m.x, m.y) / DEG;
+      const r = Math.hypot(m.x, m.y);
+      if (Math.abs(az) > 90 || r > APG.r0) continue;
+      if (m.trail.length > 1) {
+        ctx.beginPath();
+        let st = false;
+        for (const tp of m.trail) {
+          const trr = Math.hypot(tp[0], tp[1]);
+          const taz = Math.atan2(tp[0], tp[1]) / DEG;
+          if (trr > APG.r0 || Math.abs(taz) > 90) { st = false; continue; }
+          const tx = cx + (trr / APG.r0) * R * Math.sin(taz * DEG);
+          const ty = cy - (trr / APG.r0) * R * Math.cos(taz * DEG);
+          if (!st) { ctx.moveTo(tx, ty); st = true; } else ctx.lineTo(tx, ty);
+        }
+        ctx.strokeStyle = 'rgba(255,90,70,0.45)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      const rr = (r / APG.r0) * R;
+      const sx = cx + rr * Math.sin(az * DEG), sy = cy - rr * Math.cos(az * DEG);
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(m.hdg);
+      ctx.beginPath();
+      ctx.moveTo(0, -6);
+      ctx.lineTo(-2.5, 4);
+      ctx.lineTo(0, 1.5);
+      ctx.lineTo(2.5, 4);
+      ctx.closePath();
+      ctx.fillStyle = '#ff5252';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 爆炸
+    for (let i = blasts.length - 1; i >= 0; i--) {
+      const b = blasts[i];
+      const age = Math.max(0, (ts - b.t) / 1000);
+      if (age > 1.5) { blasts.splice(i, 1); continue; }
+      const az = Math.atan2(b.x, b.y) / DEG;
+      const r = Math.hypot(b.x, b.y);
+      if (Math.abs(az) > 90 || r > APG.r0) continue;
+      const rr = (r / APG.r0) * R;
+      const sx = cx + rr * Math.sin(az * DEG), sy = cy - rr * Math.cos(az * DEG);
+      const k = age / 1.5;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 4 + 24 * k, 0, 2 * Math.PI);
+      ctx.strokeStyle = 'rgba(255,170,90,' + (1 - k).toFixed(3) + ')';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(sx, sy, 2.5, 0, 2 * Math.PI);
+      ctx.fillStyle = 'rgba(255,240,200,' + (1 - k).toFixed(3) + ')';
+      ctx.fill();
+    }
+
     // HUD
     ctx.font = '12px "Segoe UI", "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'left';
@@ -389,7 +540,35 @@ export function initCombat(root) {
     ctx.textAlign = 'right';
     ctx.fillStyle = '#5e7a9e';
     ctx.fillText('TWS ' + conf + ' / ' + tracks.length + ' · 目标 ' + enemies.length, w - 14, 18);
+
+    ctx.textAlign = 'left';
+    ctx.font = '11px ui-monospace, monospace';
+    ctx.fillStyle = '#4b6488';
+    ctx.fillText('点击 TWS 航迹 → 发射 AIM-120D（在飞 ' + missiles.length + '）', 14, h - 14);
   }
+
+  // 点击航迹发射
+  cv.addEventListener('pointerdown', (ev) => {
+    const rect = cv.getBoundingClientRect();
+    const x = ev.clientX - rect.left, y = ev.clientY - rect.top;
+    const w = rect.width, h = rect.height;
+    const cx = w * 0.5, R = Math.min(w * 0.44, h * 0.86), cy = h * 0.5 + R * 0.5;
+    const now = last || performance.now();
+    let best = null, bd = 1e9;
+    for (const tr of tracks) {
+      if (tr.hits < 2) continue;
+      const age = Math.max(0, (now - tr.last) / 1000);
+      const ex0 = tr.px + tr.vx * age, ey0 = tr.py + tr.vy * age;
+      const az = Math.atan2(ex0, ey0) / DEG;
+      const r = Math.hypot(ex0, ey0);
+      if (Math.abs(az) > 90 || r > APG.r0) continue;
+      const rr = (r / APG.r0) * R;
+      const sx = cx + rr * Math.sin(az * DEG), sy = cy - rr * Math.cos(az * DEG);
+      const d = Math.hypot(x - sx, y - sy);
+      if (d < bd) { bd = d; best = tr; }
+    }
+    if (best && bd <= 30) fireMissile(best);
+  });
 
   // ---------------- 更新 & 循环 ----------------
   const taper = makeWindow('taylor30', APG.nx);
@@ -430,6 +609,7 @@ export function initCombat(root) {
       spawnTimer = 2.5 + Math.random() * 4;
     }
     stepEnemies(dt);
+    stepMissiles(dt * TIME_SCALE);
 
     update(ts);
     rafId = requestAnimationFrame(loop);
