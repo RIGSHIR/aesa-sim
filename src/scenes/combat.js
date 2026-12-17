@@ -8,6 +8,8 @@ const TIME_SCALE = 12;
 const MAX_ENEMIES = 8;
 const TRACK_TIMEOUT = 8000;
 const SCHED_TICK = 0.02;
+const CARRIER_MACH = 1.0;            // 载机 1 马赫向前（沿 0° 方向）飞行
+const CARRIER_SPD = CARRIER_MACH * 0.34;   // km/s
 
 export function initCombat(root) {
   const cv = root.querySelector('#combat-scope');
@@ -94,6 +96,7 @@ export function initCombat(root) {
 
       e.x += Math.sin(e.hdg) * e.spd * dts;
       e.y += Math.cos(e.hdg) * e.spd * dts;
+      e.y -= CARRIER_SPD * dts;         // 载机 1M 前进 → 雷达系里所有目标向后漂
 
       e.trailT += dts;
       if (e.trailT > 8) {
@@ -380,7 +383,7 @@ export function initCombat(root) {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#57d7ff';
-    ctx.fillText('AESA · 模拟实战', 14, 18);
+    ctx.fillText('AESA · 模拟实战 · 载机 1.0 M ↑', 14, 18);
 
     const conf = tracks.filter((t) => t.hits >= 2).length;
     ctx.textAlign = 'right';
